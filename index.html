@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mage Tic Tac Toe</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fire: #FF6B35;
+    --arcane: #9B5DE5;
+    --arcane-light: #C77DFF;
+    --fire-glow: #FFB347;
+    --bg-deep: #0A0A1A;
+    --bg-mid: #12122A;
+    --bg-surface: #1A1A3E;
+    --gold: #FFD700;
+    --gold-dim: #A8860C;
+    --text-primary: #E8E0FF;
+    --text-secondary: #9080C0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Cinzel', serif;
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.7) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 50%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 55% 15%, rgba(255,255,255,0.8) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 70%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 35%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 20% 80%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 65%, rgba(200,150,255,0.6) 0%, transparent 100%),
+      radial-gradient(2px 2px at 15% 45%, rgba(255,215,0,0.4) 0%, transparent 100%),
+      radial-gradient(2px 2px at 75% 25%, rgba(255,215,0,0.3) 0%, transparent 100%);
+  }
+
+  .orb {
+    position: fixed; border-radius: 50%; pointer-events: none; z-index: 0;
+    animation: drift 8s ease-in-out infinite alternate;
+  }
+  .orb-1 { width:300px;height:300px;background:radial-gradient(circle,rgba(155,93,229,0.12) 0%,transparent 70%);top:-100px;left:-100px; }
+  .orb-2 { width:250px;height:250px;background:radial-gradient(circle,rgba(255,107,53,0.1) 0%,transparent 70%);bottom:-80px;right:-80px;animation-delay:-4s; }
+  @keyframes drift { from{transform:translate(0,0) scale(1)} to{transform:translate(20px,30px) scale(1.1)} }
+
+  /* ── Layout ── */
+  .game-wrapper {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 12px;
+    padding: 18px 16px 28px; width: 100%;
+  }
+
+  /* ── Title ── */
+  .title-eyebrow { font-size: 10px; letter-spacing: 6px; color: var(--gold-dim); text-transform: uppercase; opacity: 0.8; }
+  h1 {
+    font-family: 'Cinzel Decorative', cursive;
+    font-size: clamp(16px, 3.5vw, 28px); font-weight: 700;
+    background: linear-gradient(135deg, var(--gold) 0%, var(--arcane-light) 50%, var(--fire) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    letter-spacing: 2px; line-height: 1.2; text-align: center;
+  }
+  .subtitle { font-size: 10px; letter-spacing: 3px; color: var(--text-secondary); text-transform: uppercase; }
+  .title-rule { width: 180px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-dim), transparent); }
+
+  /* ── Mode ── */
+  .mode-row { display: flex; gap: 8px; align-items: center; }
+  .mode-label { font-size: 10px; letter-spacing: 2px; color: var(--text-secondary); text-transform: uppercase; }
+  .mode-btn {
+    font-family: 'Cinzel', serif; font-size: 10px; letter-spacing: 1px;
+    padding: 5px 14px; border-radius: 4px; cursor: pointer;
+    border: 1px solid rgba(100,80,150,0.3); background: transparent;
+    color: var(--text-secondary); transition: all 0.2s; text-transform: uppercase;
+  }
+  .mode-btn.active-mode { border-color: var(--gold-dim); color: var(--gold); background: rgba(255,215,0,0.05); }
+  .mode-btn:hover:not(.active-mode) { border-color: rgba(100,80,150,0.6); color: var(--text-primary); }
+
+  
+  .difficulty-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .difficulty-btn {
+    min-width: 100px;
+  }
+
+  /* ── Scoreboard — fixed height so board never shifts ── */
+  .scoreboard { display: flex; gap: 12px; align-items: center; }
+  .player-score {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    background: var(--bg-surface); border: 1px solid;
+    border-radius: 12px; padding: 8px 18px;
+    width: 110px;          /* fixed width */
+    height: 90px;          /* fixed height */
+    justify-content: center;
+    transition: border-color 0.4s ease, box-shadow 0.4s ease;
+    position: relative; overflow: hidden;
+  }
+  .player-score::before {
+    content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.4s;
+  }
+  .player-score.fire { border-color: rgba(255,107,53,0.4); }
+  .player-score.fire::before { background: linear-gradient(135deg,rgba(255,107,53,0.1),transparent); }
+  .player-score.arcane { border-color: rgba(155,93,229,0.4); }
+  .player-score.arcane::before { background: linear-gradient(135deg,rgba(155,93,229,0.1),transparent); }
+  .player-score.active-turn::before { opacity: 1; }
+  .player-score.active-turn.fire  { border-color: var(--fire);   box-shadow: 0 0 14px rgba(255,107,53,0.3); }
+  .player-score.active-turn.arcane{ border-color: var(--arcane); box-shadow: 0 0 14px rgba(155,93,229,0.3); }
+
+  .player-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-secondary); white-space: nowrap; }
+  .player-symbol { font-size: 20px; line-height: 1; }
+  /* use text rendering — no filter that could differ between players */
+  .player-wins { font-family: 'Cinzel Decorative', cursive; font-size: 18px; font-weight: 700; color: var(--text-primary); }
+
+  .score-divider { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-secondary); }
+  .vs-text { font-family: 'Cinzel Decorative', cursive; font-size: 13px; color: var(--gold-dim); }
+
+  /* ── Status — fixed height ── */
+  .status-bar {
+    height: 32px; display: flex; align-items: center; justify-content: center;
+    width: 100%;
+  }
+  .status-msg { font-size: 12px; letter-spacing: 2px; color: var(--text-secondary); text-transform: uppercase; transition: color 0.3s, text-shadow 0.3s; white-space: nowrap; }
+  .status-msg.fire-turn   { color: var(--fire-glow);    text-shadow: 0 0 10px rgba(255,107,53,0.5); }
+  .status-msg.arcane-turn { color: var(--arcane-light); text-shadow: 0 0 10px rgba(155,93,229,0.5); }
+  .status-msg.winner { font-size: 14px; color: var(--gold); animation: pulse-gold 1s ease-in-out infinite alternate; }
+  .status-msg.draw   { color: var(--text-secondary); font-size: 12px; }
+  @keyframes pulse-gold {
+    from { text-shadow: 0 0 10px var(--gold), 0 0 20px rgba(255,215,0,0.3); }
+    to   { text-shadow: 0 0 22px var(--gold), 0 0 44px rgba(255,215,0,0.6); }
+  }
+
+  /* ── Board ── */
+  .board-wrap {
+    position: relative;
+    /* fixed outer size so resizing inside never moves the page */
+    width: min(680px, 97vw);
+    height: min(680px, 97vw);
+    flex-shrink: 0;
+  }
+  .corner { position: absolute; width: 16px; height: 16px; border-color: var(--gold-dim); border-style: solid; opacity: 0.5; }
+  .corner-tl { top:-5px;left:-5px;border-width:2px 0 0 2px; }
+  .corner-tr { top:-5px;right:-5px;border-width:2px 2px 0 0; }
+  .corner-bl { bottom:-5px;left:-5px;border-width:0 0 2px 2px; }
+  .corner-br { bottom:-5px;right:-5px;border-width:0 2px 2px 0; }
+
+  /* Scrollable viewport inside the fixed frame */
+  .board-scroll {
+    width: 100%; height: 100%;
+    overflow: auto;
+    border-radius: 6px;
+    background: linear-gradient(135deg, rgba(155,93,229,0.22), rgba(255,107,53,0.12));
+    padding: 2px;
+    /* hide scrollbar style but keep function */
+    scrollbar-width: thin;
+    scrollbar-color: rgba(155,93,229,0.4) transparent;
+  }
+  .board-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .board-scroll::-webkit-scrollbar-track { background: transparent; }
+  .board-scroll::-webkit-scrollbar-thumb { background: rgba(155,93,229,0.35); border-radius: 3px; }
+
+  /* The actual grid — fixed pixel size regardless of viewport */
+  .board {
+    display: grid;
+    grid-template-columns: repeat(50, 18px);
+    grid-template-rows:    repeat(50, 18px);
+    gap: 1px;
+    width:  calc(50*18px + 49*1px);   /* 949px */
+    height: calc(50*18px + 49*1px);
+    background: transparent;
+  }
+
+  .cell {
+    width: 18px; height: 18px;
+    background: var(--bg-mid);
+    border-radius: 2px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+  .cell:hover:not(.taken) { background: #1E1E42; }
+  .cell.taken { cursor: default; }
+  .cell.win-cell { animation: win-flash 0.5s ease-out forwards; }
+  @keyframes win-flash {
+    0%  { background: var(--bg-mid); }
+    50% { background: rgba(255,215,0,0.28); }
+    100%{ background: rgba(255,215,0,0.10); }
+  }
+
+  /* Rune symbols — small enough for 18px cells */
+  .rune {
+    font-size: 11px; line-height: 1;
+    display: block;
+    transform: scale(0);
+    transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events: none;
+    /* use color overlay instead of filter to keep consistent rendering */
+  }
+  .rune.placed { transform: scale(1); }
+
+  /* ── Particles ── */
+  .particle {
+    position: fixed; pointer-events: none; border-radius: 50%; z-index: 999;
+    animation: particle-fly var(--dur,0.8s) ease-out forwards;
+  }
+  @keyframes particle-fly {
+    0%  { transform: translate(0,0) scale(1); opacity:1; }
+    100%{ transform: translate(var(--tx),var(--ty)) scale(0); opacity:0; }
+  }
+  .spell-flash { position:fixed;inset:0;pointer-events:none;z-index:998;opacity:0;animation:spell-burst 0.3s ease-out forwards; }
+  @keyframes spell-burst { 0%{opacity:0.10} 100%{opacity:0} }
+
+  /* ── Controls ── */
+  .controls { display: flex; gap: 10px; align-items: center; }
+  .btn {
+    font-family: 'Cinzel', serif; font-size: 10px; letter-spacing: 2px;
+    text-transform: uppercase; padding: 8px 18px; border-radius: 6px;
+    cursor: pointer; border: 1px solid; transition: all 0.25s ease;
+  }
+  .btn-primary { background:linear-gradient(135deg,rgba(155,93,229,0.18),rgba(255,107,53,0.08)); border-color:rgba(155,93,229,0.5); color:var(--arcane-light); }
+  .btn-primary:hover { background:linear-gradient(135deg,rgba(155,93,229,0.32),rgba(255,107,53,0.16)); border-color:var(--arcane-light); box-shadow:0 0 14px rgba(155,93,229,0.3); transform:translateY(-1px); }
+  .btn-secondary { background:transparent; border-color:rgba(100,80,150,0.35); color:var(--text-secondary); font-size:9px; }
+  .btn-secondary:hover { border-color:var(--text-secondary); color:var(--text-primary); }
+
+  /* ── Champion overlay ── */
+  .champion-overlay { position:fixed;inset:0;background:rgba(5,5,20,0.93);z-index:100;display:flex;align-items:center;justify-content:center;animation:fade-in 0.5s ease; }
+  @keyframes fade-in { from{opacity:0} to{opacity:1} }
+  .champion-box { text-align:center;padding:34px 42px;background:var(--bg-surface);border-radius:16px;border:1px solid var(--gold-dim);box-shadow:0 0 60px rgba(255,215,0,0.12);animation:champion-pop 0.6s cubic-bezier(0.34,1.56,0.64,1);max-width:320px;width:90vw; }
+  @keyframes champion-pop { from{transform:scale(0.7);opacity:0} to{transform:scale(1);opacity:1} }
+  .champion-eyebrow { font-size:10px;letter-spacing:5px;color:var(--gold-dim);text-transform:uppercase;margin-bottom:8px; }
+  .champion-emoji { font-size:56px;display:block;margin:8px 0;animation:float-champ 2s ease-in-out infinite alternate; }
+  @keyframes float-champ { from{transform:translateY(0) scale(1)} to{transform:translateY(-8px) scale(1.05)} }
+  .champion-name { font-family:'Cinzel Decorative',cursive;font-size:clamp(15px,4vw,22px);font-weight:700;background:linear-gradient(135deg,var(--gold),var(--arcane-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin:6px 0 4px; }
+  .champion-sub { font-size:10px;letter-spacing:3px;color:var(--text-secondary);text-transform:uppercase;margin-bottom:20px; }
+  .champion-btn { font-family:'Cinzel',serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;padding:10px 26px;border-radius:8px;cursor:pointer;border:1px solid var(--gold-dim);background:linear-gradient(135deg,rgba(255,215,0,0.1),rgba(155,93,229,0.1));color:var(--gold);transition:all 0.25s;display:block;width:100%;margin-top:8px; }
+  .champion-btn:hover { background:linear-gradient(135deg,rgba(255,215,0,0.2),rgba(155,93,229,0.2));box-shadow:0 0 16px rgba(255,215,0,0.2);transform:translateY(-1px); }
+  .champion-btn.secondary { border-color:rgba(100,80,150,0.4);color:var(--text-secondary);background:transparent; }
+  .champion-btn.secondary:hover { color:var(--text-primary);border-color:var(--text-secondary);box-shadow:none; }
+</style>
+</head>
+<body>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<div class="game-wrapper">
+
+  <div style="text-align:center">
+    <p class="title-eyebrow">✦ Ancient Arcane Duel ✦</p>
+    <h1>Mage Tic Tac Toe</h1>
+    <p class="subtitle" style="margin-top:4px">50 × 50 · Get 5 in a row to win</p>
+    <div class="title-rule" style="margin:7px auto 0"></div>
+  </div>
+
+  <div class="mode-row">
+    <span class="mode-label">Mode:</span>
+    <button class="mode-btn active-mode" id="pvp-btn" onclick="setMode('pvp')">2 Players</button>
+    <button class="mode-btn" id="ai-btn" onclick="setMode('ai')">vs AI</button>
+  </div>
+
+  <div class="difficulty-row" id="difficulty-row">
+    <span class="mode-label">Difficulty:</span>
+    <button class="mode-btn active-mode difficulty-btn" data-level="easy" onclick="setDifficulty('easy')">✨ Easy</button>
+    <button class="mode-btn difficulty-btn" data-level="medium" onclick="setDifficulty('medium')">⚔️ Medium</button>
+    <button class="mode-btn difficulty-btn" data-level="hard" onclick="setDifficulty('hard')">👑 Hard</button>
+  </div>
+
+  <div class="scoreboard">
+    <div class="player-score fire active-turn" id="score-x">
+      <span class="player-label">Fire Mage</span>
+      <span class="player-symbol">☀️</span>
+      <span class="player-wins" id="wins-x">0</span>
+    </div>
+    <div class="score-divider">
+      <span class="vs-text">VS</span>
+      <span style="font-size:9px;letter-spacing:1px;margin-top:4px">Draws: <span id="draws-count">0</span></span>
+    </div>
+    <div class="player-score arcane" id="score-o">
+      <span class="player-label" id="player-o-label">Arcane Mage</span>
+      <span class="player-symbol">🌙</span>
+      <span class="player-wins" id="wins-o">0</span>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <p class="status-msg fire-turn" id="status">🔥 Fire Mage casts first...</p>
+  </div>
+
+  <div class="board-wrap">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+    <div class="board-scroll">
+      <div class="board" id="board"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" onclick="newGame()">⚡ New Game</button>
+    <button class="btn btn-secondary" onclick="resetAll()">Reset Scores</button>
+  </div>
+
+</div>
+
+<script>
+const COLS = 50, ROWS = 50, WIN_LEN = 5;
+
+// Player definitions — X = Fire (🔥), O = Arcane (🪄)
+// We render a colored circle with the emoji to guarantee consistent sizing
+const PLAYERS = {
+  X: { emoji: '☀️', color: '#FF6B35', glow: '#FF6B35' },
+  O: { emoji: '🌙', color: '#9B5DE5', glow: '#9B5DE5' }
+};
+
+let board = [];
+let current = 'X';
+let gameOver = false;
+let scores = { X: 0, O: 0, draws: 0 };
+let mode = 'pvp';
+let aiThinking = false;
+let difficulty = 'easy';
+
+// ── helpers ──────────────────────────────────────────────
+function idx(r, c) { return r * COLS + c; }
+
+function checkWin() {
+  const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const v = board[idx(r,c)];
+      if (!v) continue;
+      for (const [dr, dc] of dirs) {
+        const cells = [];
+        for (let k = 0; k < WIN_LEN; k++) {
+          const nr = r + dr*k, nc = c + dc*k;
+          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) break;
+          if (board[idx(nr,nc)] !== v) break;
+          cells.push(idx(nr,nc));
+        }
+        if (cells.length === WIN_LEN) return cells;
+      }
+    }
+  }
+  return null;
+}
+
+// ── AI ───────────────────────────────────────────────────
+function scoreLine(cells, player) {
+  const opp = player === 'O' ? 'X' : 'O';
+  const mine   = cells.filter(i => board[i] === player).length;
+  const theirs = cells.filter(i => board[i] === opp).length;
+  const empty  = cells.filter(i => board[i] === null).length;
+  if (theirs > 0 && mine > 0) return 0;
+  if (mine === 4 && empty === 1) return 100000;
+  if (theirs === 4 && empty === 1) return 90000;
+  if (mine === 3 && empty === 2) return 1000;
+  if (theirs === 3 && empty === 2) return 900;
+  if (mine === 2 && empty === 3) return 10;
+  if (theirs === 2 && empty === 3) return 9;
+  return mine;
+}
+
+function evalBoard(player) {
+  let score = 0;
+  const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      for (const [dr,dc] of dirs) {
+        const cells = [];
+        for (let k = 0; k < WIN_LEN; k++) {
+          const nr = r+dr*k, nc = c+dc*k;
+          if (nr<0||nr>=ROWS||nc<0||nc>=COLS) break;
+          cells.push(idx(nr,nc));
+        }
+        if (cells.length === WIN_LEN) score += scoreLine(cells, player);
+      }
+    }
+  }
+  return score;
+}
+
+function getBestMove() {
+  const empty = board.map((v,i) => v ? null : i).filter(v => v !== null);
+
+  function evaluatePosition(i, player) {
+    const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+    let total = 0;
+
+    for (const [dr, dc] of dirs) {
+      let count = 1;
+
+      for (let step = 1; step < 5; step++) {
+        const r = Math.floor(i / COLS) + dr * step;
+        const c = (i % COLS) + dc * step;
+        if (r < 0 || r >= ROWS || c < 0 || c >= COLS) break;
+        if (board[idx(r,c)] === player) count++;
+        else break;
+      }
+
+      for (let step = 1; step < 5; step++) {
+        const r = Math.floor(i / COLS) - dr * step;
+        const c = (i % COLS) - dc * step;
+        if (r < 0 || r >= ROWS || c < 0 || c >= COLS) break;
+        if (board[idx(r,c)] === player) count++;
+        else break;
+      }
+
+      if (count >= 5) total += 1000000;
+      else if (count === 4) total += 50000;
+      else if (count === 3) total += 5000;
+      else if (count === 2) total += 500;
+    }
+
+    return total;
+  }
+
+  // WIN immediately
+  for (const i of empty) {
+    board[i] = 'O';
+    if (checkWin()) {
+      board[i] = null;
+      return i;
+    }
+    board[i] = null;
+  }
+
+  // BLOCK player immediately
+  for (const i of empty) {
+    board[i] = 'X';
+    if (checkWin()) {
+      board[i] = null;
+      return i;
+    }
+    board[i] = null;
+  }
+
+  // Smart search near active cells
+  const candidates = new Set();
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (!board[idx(r,c)]) continue;
+
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          const nr = r + dr;
+          const nc = c + dc;
+
+          if (
+            nr >= 0 && nr < ROWS &&
+            nc >= 0 && nc < COLS &&
+            !board[idx(nr,nc)]
+          ) {
+            candidates.add(idx(nr,nc));
+          }
+        }
+      }
+    }
+  }
+
+  if (candidates.size === 0) {
+    return idx(Math.floor(ROWS / 2), Math.floor(COLS / 2));
+  }
+
+  let bestMove = null;
+  let bestScore = -Infinity;
+
+  for (const i of candidates) {
+    board[i] = 'O';
+
+    let attack = evaluatePosition(i, 'O');
+
+    board[i] = null;
+
+    board[i] = 'X';
+    let defend = evaluatePosition(i, 'X');
+    board[i] = null;
+
+    const centerBonus = 200 - (
+      Math.abs(Math.floor(i / COLS) - ROWS/2) +
+      Math.abs((i % COLS) - COLS/2)
+    );
+
+    const score = attack + defend * 0.9 + centerBonus;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestMove = i;
+    }
+  }
+
+  return bestMove;
+}
+
+// ── render ───────────────────────────────────────────────
+function buildBoard() {
+  const el = document.getElementById('board');
+  el.innerHTML = '';
+  // Use a document fragment for performance with 2500 cells
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < ROWS * COLS; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.i = i;
+    cell.addEventListener('click', () => handleClick(i));
+    frag.appendChild(cell);
+  }
+  el.appendChild(frag);
+}
+
+function renderCell(i) {
+  const cell = document.querySelector(`.cell[data-i="${i}"]`);
+  cell.classList.add('taken');
+  const p = PLAYERS[board[i]];
+  // Render a tiny colored dot + emoji so both players look identical in size
+  const span = document.createElement('span');
+  span.className = 'rune';
+  span.textContent = p.emoji;
+  span.style.cssText = `color:${p.color};text-shadow:0 0 4px ${p.glow};`;
+  cell.appendChild(span);
+  requestAnimationFrame(() => span.classList.add('placed'));
+}
+
+function spellEffect(i, player) {
+  const cell = document.querySelector(`.cell[data-i="${i}"]`);
+  const rect = cell.getBoundingClientRect();
+  const cx = rect.left + rect.width/2, cy = rect.top + rect.height/2;
+  const color = PLAYERS[player].color;
+  const flash = document.createElement('div');
+  flash.className = 'spell-flash';
+  flash.style.background = `radial-gradient(circle at ${cx}px ${cy}px,${color}18,transparent 30%)`;
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 350);
+  for (let p=0; p<6; p++) {
+    const pt = document.createElement('div');
+    pt.className = 'particle';
+    const angle = (p/6)*Math.PI*2, dist = 18 + Math.random()*28;
+    pt.style.cssText = `left:${cx}px;top:${cy}px;width:${2+Math.random()*2}px;height:${2+Math.random()*2}px;background:${color};--tx:${Math.cos(angle)*dist}px;--ty:${Math.sin(angle)*dist}px;--dur:${0.35+Math.random()*0.3}s;box-shadow:0 0 3px ${color};`;
+    document.body.appendChild(pt);
+    setTimeout(() => pt.remove(), 750);
+  }
+}
+
+// ── game flow ─────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  document.getElementById('pvp-btn').classList.toggle('active-mode', m==='pvp');
+  document.getElementById('ai-btn').classList.toggle('active-mode', m==='ai');
+  document.getElementById('player-o-label').textContent = m==='ai' ? 'AI Sorcerer' : 'Arcane Mage';
+  document.getElementById('difficulty-row').style.display = m === 'ai' ? 'flex' : 'none';
+  resetAll();
+}
+
+
+function setDifficulty(level) {
+  difficulty = level;
+  document.querySelectorAll('.difficulty-btn').forEach(btn => {
+    btn.classList.toggle('active-mode', btn.dataset.level === level);
+  });
+}
+
+
+function handleClick(i) {
+  if (gameOver || board[i] || aiThinking) return;
+  if (mode==='ai' && current==='O') return;
+  playMove(i);
+  if (mode==='ai' && !gameOver) { aiThinking=true; setTimeout(aiMove, difficulty === 'hard' ? 550 : 400); }
+}
+
+function playMove(i) {
+  board[i] = current;
+  renderCell(i);
+  spellEffect(i, current);
+  const win = checkWin();
+  if (win) { endGame(win); }
+  else if (board.every(c => c)) { endDraw(); }
+  else { current = current==='X'?'O':'X'; updateStatus(); }
+}
+
+function endGame(winCells) {
+  gameOver = true;
+  scores[current]++;
+  updateScoreDisplay();
+  winCells.forEach(i => document.querySelector(`.cell[data-i="${i}"]`).classList.add('win-cell'));
+  const label = current==='X' ? '🔥 Fire Mage Wins!' : (mode==='ai'&&current==='O' ? '🪄 AI Sorcerer Wins!' : '🪄 Arcane Mage Wins!');
+  setStatus(label, 'winner');
+  setActiveTurn(current);
+  winParticles(current);
+  setTimeout(() => showChampion(current), 900);
+}
+
+function endDraw() {
+  gameOver=true; scores.draws++;
+  document.getElementById('draws-count').textContent = scores.draws;
+  setStatus('✦ The Arcane Forces Balance ✦', 'draw');
+}
+
+function winParticles(player) {
+  const color = PLAYERS[player].color;
+  for (let p=0; p<26; p++) setTimeout(() => {
+    const pt = document.createElement('div'); pt.className='particle';
+    const sx=window.innerWidth*Math.random(), sy=window.innerHeight*0.6+Math.random()*80;
+    pt.style.cssText=`left:${sx}px;top:${sy}px;width:${4+Math.random()*5}px;height:${4+Math.random()*5}px;background:${color};--tx:${(Math.random()-0.5)*160}px;--ty:${-70-Math.random()*150}px;--dur:${0.9+Math.random()*0.7}s;box-shadow:0 0 6px ${color};`;
+    document.body.appendChild(pt); setTimeout(()=>pt.remove(), 1800);
+  }, p*50);
+}
+
+function showChampion(player) {
+  const name  = player==='X' ? 'Fire Mage' : (mode==='ai' ? 'AI Sorcerer' : 'Arcane Mage');
+  const emoji = PLAYERS[player].emoji;
+  [0,300,600].forEach(d => setTimeout(()=>winParticles(player), d));
+  const ov = document.createElement('div');
+  ov.className='champion-overlay'; ov.id='champion-overlay';
+  ov.innerHTML=`<div class="champion-box">
+    <p class="champion-eyebrow">✦ Grand Champion ✦</p>
+    <span class="champion-emoji">${emoji}</span>
+    <p class="champion-name">${name}</p>
+    <p class="champion-sub">5 in a Row — Victory!</p>
+    <button class="champion-btn" onclick="startNewMatch()">⚡ New Game</button>
+    <button class="champion-btn secondary" onclick="closeChampion()">View Board</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+
+function closeChampion() { document.getElementById('champion-overlay')?.remove(); }
+function startNewMatch() { closeChampion(); newGame(); }
+
+function setStatus(text, cls) {
+  const s = document.getElementById('status');
+  s.textContent = text; s.className = 'status-msg ' + cls;
+}
+
+function setActiveTurn(player) {
+  document.getElementById('score-x').classList.toggle('active-turn', player==='X');
+  document.getElementById('score-o').classList.toggle('active-turn', player==='O');
+}
+
+function updateStatus() {
+  if (current==='X') {
+    setStatus('🔥 Fire Mage conjures...', 'fire-turn');
+    setActiveTurn('X');
+  } else {
+    setStatus(mode==='ai' ? '🪄 AI Sorcerer ponders...' : '🪄 Arcane Mage conjures...', 'arcane-turn');
+    setActiveTurn('O');
+  }
+}
+
+function updateScoreDisplay() {
+  document.getElementById('wins-x').textContent = scores.X;
+  document.getElementById('wins-o').textContent = scores.O;
+  document.getElementById('draws-count').textContent = scores.draws;
+}
+
+function aiMove() {
+  if (gameOver) { aiThinking=false; return; }
+  playMove(getBestMove());
+  aiThinking=false;
+}
+
+function newGame() {
+  board = Array(ROWS*COLS).fill(null);
+  current='X'; gameOver=false; aiThinking=false;
+  buildBoard();
+  setStatus('🔥 Fire Mage casts first...', 'fire-turn');
+  setActiveTurn('X');
+}
+
+function resetAll() {
+  scores={X:0,O:0,draws:0};
+  updateScoreDisplay();
+  newGame();
+}
+
+newGame();
+</script>
+</body>
+</html>
